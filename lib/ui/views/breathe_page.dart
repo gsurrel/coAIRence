@@ -11,6 +11,23 @@ import 'package:coairence/ui/widgets/pattern_info_panel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Opens the exercise route for [pattern].
+///
+/// The shared selection is written to [breathPageProvider] here — a
+/// user-gesture callback — and never inside the exercise page's build
+/// lifecycle, which would throw "tried to modify a provider while the widget
+/// tree was building".
+Future<void> startExercise(
+  BuildContext context,
+  WidgetRef ref,
+  BreathingPattern pattern,
+) async {
+  ref.read(breathPageProvider.notifier).updateSelectedPattern(pattern);
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => BreathePage(pattern: pattern)),
+  );
+}
+
 /// The exercise route.
 @immutable
 class BreathePage extends ConsumerStatefulWidget {
@@ -24,16 +41,15 @@ class BreathePage extends ConsumerStatefulWidget {
 
 class _BreathePageState extends ConsumerState<BreathePage> {
   @override
-  void initState() {
-    super.initState();
-    ref.read(breathPageProvider.notifier).updateSelectedPattern(widget.pattern);
-  }
-
-  @override
   Widget build(BuildContext context) {
     final state = ref.watch(breathPageProvider);
     final notifier = ref.read(breathPageProvider.notifier);
-    final pattern = state.selectedPattern;
+    final pattern = widget.pattern;
+    final repetitions = computeRepetitions(
+      pattern: pattern,
+      targetDurationMinutes: state.targetDurationMinutes,
+      speedMultiplier: state.speedMultiplier,
+    );
 
     return PopScope(
       // While an exercise is running, swallow the back navigation so we can
@@ -77,13 +93,13 @@ class _BreathePageState extends ConsumerState<BreathePage> {
                             speedMultiplier: state.speedMultiplier,
                             onSpeedMultiplierChanged:
                                 notifier.setSpeedMultiplier,
-                            computedRepetitions: state.computedRepetitions,
+                            computedRepetitions: repetitions,
                             onStart: notifier.startExercise,
                           ),
                           ExerciseRunning() => BreathGuide(
                             key: const ValueKey('exercise'),
                             pattern: pattern,
-                            totalRepetitions: state.computedRepetitions,
+                            totalRepetitions: repetitions,
                             speedMultiplier: state.speedMultiplier,
                             showBackdrop: false,
                             onExerciseCompleted: () async {
@@ -94,7 +110,7 @@ class _BreathePageState extends ConsumerState<BreathePage> {
                               );
 
                               final newlyUnlocked = await notifier
-                                  .completeExercise();
+                                  .completeExercise(pattern);
 
                               if (newlyUnlocked.isNotEmpty) {
                                 final message = newlyUnlocked.length == 1

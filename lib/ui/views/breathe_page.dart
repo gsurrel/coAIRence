@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:coairence/data/models/breathing_pattern.dart';
 import 'package:coairence/data/services/breath_cue_service.dart';
+import 'package:coairence/ui/navigation/app_navigation.dart';
 import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
 import 'package:coairence/ui/widgets/breath_guide.dart';
 import 'package:coairence/ui/widgets/breath_pattern_backdrop.dart';
 import 'package:coairence/ui/widgets/breathe_button.dart';
 import 'package:coairence/ui/widgets/exercise_config_controls.dart';
 import 'package:coairence/ui/widgets/pattern_info_panel.dart';
+import 'package:coairence/ui/widgets/shader_route_backdrop.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,9 +25,7 @@ Future<void> startExercise(
   BreathingPattern pattern,
 ) async {
   ref.read(breathPageProvider.notifier).updateSelectedPattern(pattern);
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => BreathePage(pattern: pattern)),
-  );
+  await pushZoom<void>(context, (_) => BreathePage(pattern: pattern));
 }
 
 /// The exercise route.
@@ -67,6 +67,7 @@ class _BreathePageState extends ConsumerState<BreathePage> {
         backgroundColor: Theme.of(context).colorScheme.surface,
         body: Stack(
           children: [
+            const Positioned.fill(child: ShaderRouteBackdrop()),
             Positioned.fill(child: BreathPatternBackdrop(pattern: pattern)),
             SafeArea(
               child: Column(

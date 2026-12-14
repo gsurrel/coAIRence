@@ -93,7 +93,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold>
 
     final currentTab = ref.watch(mainScaffoldTabProvider);
 
-    return Scaffold(
+    final scaffold = Scaffold(
       extendBody: true,
       appBar: AppBar(
         animateColor: true,
@@ -180,6 +180,20 @@ class _MainScaffoldState extends ConsumerState<MainScaffold>
             ),
         ],
       ),
+    );
+
+    // Zoom-stack counterpart of [ZoomPageRoute].
+    final coveredAnimation = ModalRoute.of(context)?.secondaryAnimation;
+    if (coveredAnimation == null) return scaffold;
+
+    return AnimatedBuilder(
+      animation: coveredAnimation,
+      builder: (context, child) {
+        final value = coveredAnimation.value;
+        if (value == 0) return child!;
+        return Transform.scale(scale: 1 + 0.05 * value, child: child);
+      },
+      child: scaffold,
     );
   }
 }

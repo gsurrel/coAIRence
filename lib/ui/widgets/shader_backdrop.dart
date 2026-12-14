@@ -4,14 +4,12 @@ import 'dart:ui' as ui;
 import 'package:coairence/ui/painters/shader_painter.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Paints the particle shader live while a page transition is in progress,
-/// and freezes on a cached snapshot of the last frame once the transition
-/// stops — so the shader only burns GPU cycles while the backdrop is
-/// actually supposed to be animating, not while sitting idle on a page.
+/// Paints the particle shader live while a page transition is in progress.
 class ShaderBackdrop extends StatefulWidget {
   const ShaderBackdrop({
     required this.animationValue,
     required this.isAnimating,
+    this.zoom = 1,
     super.key,
   });
 
@@ -21,6 +19,9 @@ class ShaderBackdrop extends StatefulWidget {
   /// True for every frame the page-transition animation is actively
   /// running (forward or reverse); false once it has stopped.
   final bool isAnimating;
+
+  /// Zoom applied around the canvas center while painting the shader.
+  final double zoom;
 
   @override
   State<ShaderBackdrop> createState() => _ShaderBackdropState();
@@ -87,9 +88,7 @@ class _ShaderBackdropState extends State<ShaderBackdrop> {
       // Transition stopped: capture final frame.
       _startCapture();
     } else if (!oldWidget.isAnimating && widget.isAnimating) {
-      // A new transition just started: any capture still in flight from
-      // the previous idle period is now stale — its result must not be
-      // applied when it resolves.
+      // A new transition just started, capture is stale.
       _captureRequestId++;
       _isCapturing = false;
     }
@@ -130,11 +129,6 @@ class _ShaderBackdropState extends State<ShaderBackdrop> {
     picture.dispose();
 
     if (!mounted || requestId != _captureRequestId) {
-      // Superseded by a new transition starting, or the widget went
-      // away, while this capture was in flight — discard it. Note we do
-      // NOT check widget.isAnimating here: if a new transition started,
-      // _captureRequestId was already bumped above, so that case is
-      // already covered by the requestId check.
       image.dispose();
       return;
     }
@@ -155,10 +149,22 @@ class _ShaderBackdropState extends State<ShaderBackdrop> {
       // uTime uniform: mapped from animationValue as per original tuning.
       ..setFloat(2, 23 + widget.animationValue);
 
+    _applyZoom(canvas, size, widget.zoom);
+
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.width, size.height),
       Paint()..shader = shader,
     );
+  }
+
+  /// Magnifies everything painted afterwards around the canvas center.
+  static void _applyZoom(ui.Canvas canvas, Size size, double zoom) {
+    if (zoom == 1) return;
+    final center = size.center(Offset.zero);
+    canvas
+      ..translate(center.dx, center.dy)
+      ..scale(zoom)
+      ..translate(-center.dx, -center.dy);
   }
 
   @override
@@ -174,31 +180,25 @@ class _ShaderBackdropState extends State<ShaderBackdrop> {
         final frozen = _frozenImage;
         final needsCapture = frozen == null || _frozenForSize != fullSize;
 
-        // Covers first-ever build and resize/rotation while idle: kick
-        // off a capture, and (via _isCapturing below) render live until
-        // it resolves rather than showing nothing or a stale bitmap.
+        // Covers first-ever build and resize/rotation while idle.
         if (needsCapture && !widget.isAnimating) {
           _startCapture();
         }
 
-        // LIVE PATH: the transition is actively running, OR a capture is
-        // in flight (see _isCapturing's doc) — this covers every normal
-        // transition-end, not just resizes: right after a transition
-        // stops, `frozen` is still the *previous* transition's image and
-        // `needsCapture` is false (size hasn't changed), so this must
-        // check _isCapturing alone, not gate it on needsCapture too.
+        // The transition is actively running, OR a capture is in flight.
         if (widget.isAnimating || _isCapturing) {
           return CustomPaint(
             painter: _LiveShaderPainter(
               shader: shader,
               fullSize: fullSize,
               animationValue: widget.animationValue,
+              zoom: widget.zoom,
             ),
             size: fullSize,
           );
         }
 
-        // IDLE PATH: blit the cached snapshot. No shader execution here.
+        // Blit the cached snapshot. No shader execution here.
         return CustomPaint(
           painter: ShaderPainter(image: frozen!, fullSize: fullSize),
           size: fullSize,
@@ -208,19 +208,19 @@ class _ShaderBackdropState extends State<ShaderBackdrop> {
   }
 }
 
-/// Paints the shader live, every frame, at native resolution — used only
-/// while a page transition is actively animating, or while bridging the
-/// async gap right after one ends (see ShaderBackdrop._isCapturing).
+/// Paints the shader live, every frame, at native resolution.
 class _LiveShaderPainter extends CustomPainter {
   _LiveShaderPainter({
     required this.shader,
     required this.fullSize,
     required this.animationValue,
+    required this.zoom,
   });
 
   final ui.FragmentShader shader;
   final Size fullSize;
   final double animationValue;
+  final double zoom;
   final Paint _paint = Paint();
 
   @override
@@ -229,6 +229,8 @@ class _LiveShaderPainter extends CustomPainter {
       ..setFloat(0, fullSize.width)
       ..setFloat(1, fullSize.height)
       ..setFloat(2, 23 + animationValue);
+
+    _ShaderBackdropState._applyZoom(canvas, fullSize, zoom);
 
     _paint.shader = shader;
     canvas.drawRect(
@@ -241,5 +243,6 @@ class _LiveShaderPainter extends CustomPainter {
   bool shouldRepaint(covariant _LiveShaderPainter oldDelegate) =>
       oldDelegate.animationValue != animationValue ||
       oldDelegate.shader != shader ||
-      oldDelegate.fullSize != fullSize;
+      oldDelegate.fullSize != fullSize ||
+      oldDelegate.zoom != zoom;
 }

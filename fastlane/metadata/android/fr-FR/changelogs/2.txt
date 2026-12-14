@@ -1,0 +1,5 @@
+# coAIRence 0.3.0
+
+Nouveautés de cette version :
+
+- L'usabilité de l'app a été largement améliorée.

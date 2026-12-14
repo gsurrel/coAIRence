@@ -1,9 +1,13 @@
 name: coairence
 publish_to: 'none'
-version: 0.2.0+1 # It's used for the Android build as versionName+versionCode
+version: 0.3.0+2 # It's used for the Android build as versionName+versionCode
 
 environment:
   sdk: ^3.13.0
+  # Pinned exactly so F-Droid builds are reproducible and the publication
+  # pipeline can extract one unambiguous toolchain version. Keep in sync with
+  # the `revision` in .metadata and update both together.
+  flutter: "3.47.6"
 
 dependencies:
   flutter:

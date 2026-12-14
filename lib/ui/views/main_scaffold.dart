@@ -1,8 +1,6 @@
-import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
 import 'package:coairence/ui/viewmodels/main_scaffold_provider.dart';
 import 'package:coairence/ui/views/animated_backdrop.dart';
 import 'package:coairence/ui/views/home_page.dart';
-import 'package:coairence/ui/views/pattern_library_page.dart';
 import 'package:coairence/ui/views/profile_page.dart';
 import 'package:coairence/ui/views/settings_page.dart';
 import 'package:coairence/ui/widgets/notched_nav_bar.dart';
@@ -126,21 +124,6 @@ class _MainScaffoldState extends ConsumerState<MainScaffold>
             ],
           ),
         ),
-        actions: [
-          if (currentTab == AppTab.home)
-            IconButton(
-              icon: const Icon(Icons.grid_view_rounded),
-              tooltip: 'Browse patterns',
-              onPressed: () {
-                ref.read(breathPageProvider.notifier).setFilterTags(const []);
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const PatternLibraryPage(),
-                  ),
-                );
-              },
-            ),
-        ],
       ),
       body: Stack(
         alignment: Alignment.topCenter,

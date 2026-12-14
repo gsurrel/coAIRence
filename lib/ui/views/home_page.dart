@@ -1,7 +1,6 @@
 import 'package:coairence/data/models/breathing_pattern.dart';
 import 'package:coairence/data/models/pattern_tag.dart';
 import 'package:coairence/ui/theme/pattern_tag_style.dart';
-import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
 import 'package:coairence/ui/viewmodels/home_page_provider.dart';
 import 'package:coairence/ui/views/breathe_page.dart';
 import 'package:coairence/ui/views/pattern_library_page.dart';
@@ -27,21 +26,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() => _hasEntranceAnimated = true);
     });
-  }
-
-  void _startExercise(BreathingPattern pattern) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => BreathePage(pattern: pattern)),
-    );
-  }
-
-  void _openLibrary({PatternTag? filter}) {
-    ref
-        .read(breathPageProvider.notifier)
-        .setFilterTags(filter == null ? const [] : [filter]);
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const PatternLibraryPage()),
-    );
   }
 
   @override
@@ -83,7 +67,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                     pattern: state?.suggestedPattern,
                     isLoading: isLoading,
                     onTap: state?.suggestedPattern != null
-                        ? () => _startExercise(state!.suggestedPattern!)
+                        ? () => startExercise(
+                            context,
+                            ref,
+                            state!.suggestedPattern!,
+                          )
                         : null,
                   ),
                 ),
@@ -103,7 +91,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       pattern: state?.lastPattern,
                       isLoading: isLoading,
                       onTap: state?.lastPattern != null
-                          ? () => _startExercise(state!.lastPattern!)
+                          ? () =>
+                                startExercise(context, ref, state!.lastPattern!)
                           : null,
                     ),
                   ),
@@ -117,7 +106,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                     pattern: state?.mostUsedPattern,
                     isLoading: isLoading,
                     onTap: state?.mostUsedPattern != null
-                        ? () => _startExercise(state!.mostUsedPattern!)
+                        ? () => startExercise(
+                            context,
+                            ref,
+                            state!.mostUsedPattern!,
+                          )
                         : null,
                   ),
                 ),
@@ -135,7 +128,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                   visible: _hasEntranceAnimated,
                   delayMs: 550,
                   child: _MoodSelector(
-                    onTap: (tag) => _openLibrary(filter: tag),
+                    onTap: (tag) =>
+                        openPatternLibrary(context, ref, filter: tag),
                   ),
                 ),
                 _StaggeredItem(
@@ -146,7 +140,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.grid_view_rounded),
                       label: const Text('Browse all patterns'),
-                      onPressed: _openLibrary,
+                      onPressed: () => openPatternLibrary(context, ref),
                     ),
                   ),
                 ),

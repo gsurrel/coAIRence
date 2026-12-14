@@ -25,6 +25,25 @@ final class ExerciseRunning extends ExerciseState {
   const ExerciseRunning();
 }
 
+/// Derived number of cycles for [pattern] based on the target duration and
+/// playback speed. Always at least 1.
+int computeRepetitions({
+  required BreathingPattern pattern,
+  required int targetDurationMinutes,
+  required double speedMultiplier,
+}) {
+  final cycleMs = pattern.totalDuration.inMilliseconds;
+  if (cycleMs <= 0) return 1;
+
+  final effectiveSpeed = speedMultiplier > 0 ? speedMultiplier : 1.0;
+  final targetMs = targetDurationMinutes * 60 * 1000;
+
+  // At higher speeds, each cycle takes less real-time, so we fit more cycles.
+  // Real time per cycle = cycleMs / effectiveSpeed
+  final reps = (targetMs * effectiveSpeed / cycleMs).round();
+  return reps < 1 ? 1 : reps;
+}
+
 /// Immutable snapshot of the breathe page's state.
 class BreathPageState {
   const BreathPageState({
@@ -51,20 +70,13 @@ class BreathPageState {
 
   bool get isExercising => exerciseState is ExerciseRunning;
 
-  /// Derived number of cycles based on target duration, speed, and pattern length.
-  /// Always at least 1.
-  int get computedRepetitions {
-    final cycleMs = selectedPattern.totalDuration.inMilliseconds;
-    if (cycleMs <= 0) return 1;
-
-    final effectiveSpeed = speedMultiplier > 0 ? speedMultiplier : 1.0;
-    final targetMs = targetDurationMinutes * 60 * 1000;
-
-    // At higher speeds, each cycle takes less real-time, so we fit more cycles.
-    // Real time per cycle = cycleMs / effectiveSpeed
-    final reps = (targetMs * effectiveSpeed / cycleMs).round();
-    return reps < 1 ? 1 : reps;
-  }
+  /// Derived number of cycles based on the selected pattern, the target
+  /// duration and the playback speed. Always at least 1.
+  int get computedRepetitions => computeRepetitions(
+    pattern: selectedPattern,
+    targetDurationMinutes: targetDurationMinutes,
+    speedMultiplier: speedMultiplier,
+  );
 
   BreathPageState copyWith({
     List<BreathingPattern>? allPatterns,
@@ -164,15 +176,22 @@ class BreathPageNotifier extends Notifier<BreathPageState> {
     state = state.copyWith(speedMultiplier: value);
   }
 
-  /// Logs the just-finished exercise, refreshes derived profile data, and
-  /// returns to the pre-start view.
+  /// Logs the just-finished exercise for [pattern], refreshes derived profile
+  /// data, and returns to the pre-start view.
   ///
-  /// Returns any achievements newly unlocked by this session, so the caller
-  /// can show a notification, so it stays out of the notifier.
-  Future<List<AchievementDefinition>> completeExercise() async {
-    final pattern = state.selectedPattern;
-    final repetitions = state.computedRepetitions;
+  /// The pattern is passed explicitly by the exercise route instead of being
+  /// read from the shared selectedPattern field, so logging can never follow a stale
+  /// selection. Returns any achievements newly unlocked by this session, so
+  /// the caller can show a notification, so it stays out of the notifier.
+  Future<List<AchievementDefinition>> completeExercise(
+    BreathingPattern pattern,
+  ) async {
     final safeSpeed = state.speedMultiplier > 0 ? state.speedMultiplier : 1.0;
+    final repetitions = computeRepetitions(
+      pattern: pattern,
+      targetDurationMinutes: state.targetDurationMinutes,
+      speedMultiplier: state.speedMultiplier,
+    );
 
     final profileService = ref.read(profileServiceProvider);
     final newlyUnlocked = await profileService.logSession(

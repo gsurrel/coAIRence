@@ -10,6 +10,22 @@ import 'package:coairence/ui/widgets/pattern_tag_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Opens the pattern library as a pushed route, optionally pre-filtered.
+Future<void> openPatternLibrary(
+  BuildContext context,
+  WidgetRef ref, {
+  PatternTag? filter,
+}) async {
+  ref
+      .read(breathPageProvider.notifier)
+      .setFilterTags(
+        filter == null ? const [] : [filter],
+      );
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const PatternLibraryPage()),
+  );
+}
+
 /// Full-screen pattern picker.
 class PatternLibraryPage extends ConsumerWidget {
   const PatternLibraryPage({super.key});
@@ -74,14 +90,8 @@ class PatternLibraryPage extends ConsumerWidget {
       ),
       bottomNavigationBar: _StartBar(
         pattern: selectedPattern,
-        onStart: () => _startExercise(context, selectedPattern),
+        onStart: () => startExercise(context, ref, selectedPattern),
       ),
-    );
-  }
-
-  void _startExercise(BuildContext context, BreathingPattern pattern) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => BreathePage(pattern: pattern)),
     );
   }
 
@@ -103,7 +113,7 @@ class PatternLibraryPage extends ConsumerWidget {
                 .read(breathPageProvider.notifier)
                 .updateSelectedPattern(pattern);
             Navigator.pop(sheetContext);
-            _startExercise(context, pattern);
+            unawaited(startExercise(context, ref, pattern));
           },
         ),
       ),

@@ -6,9 +6,8 @@ import 'package:coairence/ui/navigation/app_navigation.dart';
 import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
 import 'package:coairence/ui/widgets/breath_guide.dart';
 import 'package:coairence/ui/widgets/breath_pattern_backdrop.dart';
-import 'package:coairence/ui/widgets/breathe_button.dart';
 import 'package:coairence/ui/widgets/exercise_config_controls.dart';
-import 'package:coairence/ui/widgets/pattern_info_panel.dart';
+import 'package:coairence/ui/widgets/pattern_dock_sheet.dart';
 import 'package:coairence/ui/widgets/shader_route_backdrop.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -175,23 +174,30 @@ class _PreStartOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).padding.bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 24,
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
         children: [
-          PatternInfoPanel(pattern: pattern),
-          ExerciseConfigControls(
-            targetDurationMinutes: targetDurationMinutes,
-            onTargetDurationChanged: onTargetDurationChanged,
-            speedMultiplier: speedMultiplier,
-            onSpeedMultiplierChanged: onSpeedMultiplierChanged,
-            computedRepetitions: computedRepetitions,
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: ExerciseConfigControls(
+                  targetDurationMinutes: targetDurationMinutes,
+                  onTargetDurationChanged: onTargetDurationChanged,
+                  speedMultiplier: speedMultiplier,
+                  onSpeedMultiplierChanged: onSpeedMultiplierChanged,
+                  computedRepetitions: computedRepetitions,
+                ),
+              ),
+            ),
           ),
-          BreatheButton(onPressed: onStart),
+          PatternDockSheet(
+            pattern: pattern,
+            onStart: onStart,
+            // Bound the sheet to the space actually available above the
+            // system navigation, so it never overflows on short screens.
+            maxHeight: constraints.maxHeight * 0.9,
+          ),
         ],
       ),
     );

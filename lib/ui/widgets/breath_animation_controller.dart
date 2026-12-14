@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:coairence/data/models/breath_step.dart';
 import 'package:coairence/data/models/breathing_pattern.dart';
-import 'package:coairence/data/services/breath_synth_service.dart';
+import 'package:coairence/data/services/breath_cue_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -14,7 +14,7 @@ class BreathAnimationController extends ConsumerStatefulWidget {
     required this.onExerciseCompleted,
     required this.child,
     this.speedMultiplier = 1.0,
-    this.audioEnabled = true,
+    this.cuesEnabled = true,
     super.key,
   });
 
@@ -22,7 +22,10 @@ class BreathAnimationController extends ConsumerStatefulWidget {
   final int totalRepetitions;
   final VoidCallback onExerciseCompleted;
   final double speedMultiplier;
-  final bool audioEnabled;
+
+  /// When true, haptic breathing cues are driven for the whole exercise and
+  /// the screen is kept awake. Library previews run with this disabled.
+  final bool cuesEnabled;
 
   final Widget Function(
     BuildContext,
@@ -61,17 +64,16 @@ class _BreathAnimationControllerState
 
     _controller = AnimationController(vsync: this, duration: totalDuration);
 
-    if (widget.audioEnabled) {
+    if (widget.cuesEnabled) {
       unawaited(WakelockPlus.enable());
 
-      // The synth drives its own wall-clock timer for the whole exercise
-      // (see BreathSynthService.startCycle) instead of being pushed
-      // per-frame from this controller — that keeps sound/haptics running
-      // smoothly even if the app is backgrounded and Flutter's animation
-      // ticks pause.
+      // The cues drive their own wall-clock timer for the whole exercise
+      // (see BreathCueService.startCycle) instead of being pushed per-frame
+      // from this controller — that keeps haptics running smoothly even if
+      // the app is backgrounded and Flutter's animation ticks pause.
       unawaited(
         ref
-            .read(breathSynthServiceProvider)
+            .read(breathCueServiceProvider)
             .startCycle(
               pattern: widget.pattern,
               totalRepetitions: widget.totalRepetitions,
@@ -84,7 +86,8 @@ class _BreathAnimationControllerState
       _controller.forward().whenComplete(() async {
         if (getCurrentRepetition() >= widget.totalRepetitions) {
           _controller.stop();
-          // Do NOT stop synth here — it persists across exercises
+          // The cue clock stops itself at the same wall-clock deadline; the
+          // completion callback only reports the visual end.
           widget.onExerciseCompleted();
         }
       }),
@@ -93,8 +96,7 @@ class _BreathAnimationControllerState
 
   @override
   void dispose() {
-    // Do NOT stop synth — it persists
-    if (widget.audioEnabled) {
+    if (widget.cuesEnabled) {
       unawaited(WakelockPlus.disable());
     }
     _controller.dispose();

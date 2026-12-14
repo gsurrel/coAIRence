@@ -50,21 +50,6 @@ class SettingsPage extends ConsumerWidget {
                 ),
               ),
               SwitchListTile(
-                title: const Text('Sound Effects'),
-                subtitle: const Text(
-                  'Synthesized ambient tones during breathing',
-                ),
-                value: settings.sfxEnabled,
-                secondary: const Icon(Icons.music_note_rounded),
-                onChanged: (value) {
-                  unawaited(
-                    ref
-                        .read(settingsProvider.notifier)
-                        .setSfxEnabled(enabled: value),
-                  );
-                },
-              ),
-              SwitchListTile(
                 title: const Text('Haptic Feedback'),
                 subtitle: const Text(
                   'Vibration cues at breath phase transitions',
@@ -78,21 +63,6 @@ class SettingsPage extends ConsumerWidget {
                         .setHapticsEnabled(enabled: value),
                   );
                 },
-              ),
-              ListTile(
-                title: const Text('Volume'),
-                subtitle: Slider(
-                  value: settings.volume,
-                  min: 0.1,
-                  divisions: 9,
-                  label: '${(settings.volume * 100).round()}%',
-                  onChanged: (value) {
-                    unawaited(
-                      ref.read(settingsProvider.notifier).setVolume(value),
-                    );
-                  },
-                ),
-                leading: const Icon(Icons.volume_up_rounded),
               ),
               const _ErrorLogViewer(),
             ],

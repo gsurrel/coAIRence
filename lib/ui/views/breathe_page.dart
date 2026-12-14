@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:coairence/data/models/breathing_pattern.dart';
-import 'package:coairence/data/services/breath_synth_service.dart';
+import 'package:coairence/data/services/breath_cue_service.dart';
 import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
 import 'package:coairence/ui/widgets/breath_guide.dart';
 import 'package:coairence/ui/widgets/breath_pattern_backdrop.dart';
@@ -23,14 +23,10 @@ class BreathePage extends ConsumerStatefulWidget {
 }
 
 class _BreathePageState extends ConsumerState<BreathePage> {
-  BreathSynthService? _synth;
-
   @override
   void initState() {
     super.initState();
     ref.read(breathPageProvider.notifier).updateSelectedPattern(widget.pattern);
-    _synth = ref.read(breathSynthServiceProvider);
-    unawaited(_synth?.initialize());
   }
 
   @override
@@ -48,7 +44,7 @@ class _BreathePageState extends ConsumerState<BreathePage> {
       },
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        unawaited(_synth?.stop());
+        unawaited(ref.read(breathCueServiceProvider).stop());
         notifier.abortExercise();
       },
       child: Scaffold(
@@ -93,7 +89,9 @@ class _BreathePageState extends ConsumerState<BreathePage> {
                             onExerciseCompleted: () async {
                               final messenger = ScaffoldMessenger.of(context);
 
-                              await _synth?.stop();
+                              unawaited(
+                                ref.read(breathCueServiceProvider).stop(),
+                              );
 
                               final newlyUnlocked = await notifier
                                   .completeExercise();

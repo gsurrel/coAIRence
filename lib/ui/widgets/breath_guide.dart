@@ -21,8 +21,8 @@ class BreathGuide extends StatelessWidget {
   final VoidCallback onExerciseCompleted;
   final double speedMultiplier;
 
-  /// When true, the guide runs the visual animation only, without
-  /// initializing audio synthesis or haptics. Used for library card previews.
+  /// When true, the guide runs the visual animation only, without haptic
+  /// cues. Used for library card previews.
   final bool isPreview;
 
   // TODO(gsurrel): Architecture smell.
@@ -41,7 +41,7 @@ class BreathGuide extends StatelessWidget {
           totalRepetitions: totalRepetitions,
           onExerciseCompleted: onExerciseCompleted,
           speedMultiplier: speedMultiplier,
-          audioEnabled: !isPreview,
+          cuesEnabled: !isPreview,
           child:
               (
                 context,

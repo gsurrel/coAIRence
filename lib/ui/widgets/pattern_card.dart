@@ -10,14 +10,12 @@ class PatternCard extends StatelessWidget {
     required this.pattern,
     required this.isSelected,
     required this.onTap,
-    required this.onShowDetails,
     super.key,
   });
 
   final BreathingPattern pattern;
   final bool isSelected;
   final VoidCallback onTap;
-  final VoidCallback onShowDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +46,7 @@ class PatternCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
-              _CardHeader(pattern: pattern, onShowDetails: onShowDetails),
+              Icon(pattern.icon, color: pattern.accentColor, size: 24),
               Expanded(
                 child: Center(
                   child: BreathGuide(
@@ -103,30 +101,4 @@ class _CardFooter extends StatelessWidget {
     final s = d.inSeconds % 60;
     return '${m}m ${s}s cycle';
   }
-}
-
-class _CardHeader extends StatelessWidget {
-  const _CardHeader({required this.pattern, required this.onShowDetails});
-
-  final BreathingPattern pattern;
-  final VoidCallback onShowDetails;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Icon(pattern.icon, color: pattern.accentColor, size: 24),
-      IconButton(
-        icon: const Icon(Icons.info_outline),
-        onPressed: onShowDetails,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(),
-        tooltip: 'Details',
-        visualDensity: const VisualDensity(
-          horizontal: VisualDensity.minimumDensity,
-          vertical: VisualDensity.minimumDensity,
-        ),
-      ),
-    ],
-  );
 }

@@ -13,17 +13,8 @@ class PatternDockSheetController {
   /// simply makes expand/collapse a no-op.
   _PatternDockSheetState? _state;
 
-  /// Set by callers that both select a pattern and want its details shown:
-  /// the sheet first runs its pattern-change animation (go down, swap data,
-  /// pop the header), then unrolls.
-  bool _expandAfterChange = false;
-
   void expand() => _state?._expand();
   void collapse() => _state?._collapse();
-
-  /// Selects-then-shows-details helper: expands once the pattern-change
-  /// collapse has finished. Consumed by the sheet's [State.didUpdateWidget].
-  void expandAfterPatternChange() => _expandAfterChange = true;
 }
 
 /// Bottom sheet that merges the "ready to breathe" start bar with the full
@@ -72,6 +63,10 @@ class _PatternDockSheetState extends State<PatternDockSheet>
   late final AnimationController _popController;
   late final Animation<double> _popScale;
 
+  /// Pixels between the collapsed and the expanded height; refreshed on
+  /// every build so drags always map 1:1 to finger movement.
+  double _dragRange = 1;
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +77,7 @@ class _PatternDockSheetState extends State<PatternDockSheet>
     _popController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 350),
+      value: 1,
     );
     _popScale = Tween<double>(begin: 0.94, end: 1).animate(
       CurvedAnimation(parent: _popController, curve: Curves.easeOutBack),
@@ -92,17 +88,9 @@ class _PatternDockSheetState extends State<PatternDockSheet>
   @override
   void didUpdateWidget(PatternDockSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final controller = widget.controller;
     if (widget.pattern.id != oldWidget.pattern.id) {
-      // Go down, swap the content, pop the header back — and afterwards
-      // unroll again when the caller asked for the details of the new
-      // pattern (the card's details button does exactly that).
-      final thenExpand = controller?._expandAfterChange ?? false;
-      if (controller != null) controller._expandAfterChange = false;
-      _collapse(thenExpand: thenExpand);
-    } else {
-      // An unrelated rebuild must not keep a stale request alive.
-      if (controller != null) controller._expandAfterChange = false;
+      // Go down, swap the content, pop the header back.
+      _collapse();
     }
   }
 
@@ -114,35 +102,31 @@ class _PatternDockSheetState extends State<PatternDockSheet>
     super.dispose();
   }
 
-  void _expand() {
-    if (_expandController.status == AnimationStatus.completed) return;
-    _expandController.forward();
-  }
+  static const Cubic _settleCurve = Curves.easeOutCubic;
 
-  /// Set when a collapse should be followed by an expand (see
-  /// [PatternDockSheetController.expandAfterPatternChange]).
-  bool _pendingExpand = false;
-
-  void _collapse({bool thenExpand = false}) {
-    if (thenExpand) _pendingExpand = true;
-
-    if (_expandController.status == AnimationStatus.dismissed) {
-      _pop();
-      _flushPendingExpand();
-      return;
-    }
-    unawaited(
-      _expandController.reverse().whenComplete(() {
-        _pop();
-        _flushPendingExpand();
-      }),
+  /// Animates to [target] (0 or 1) with a duration proportional to the
+  /// remaining distance, so a short settle after a drag isn't sluggish.
+  TickerFuture _settleTo(double target) {
+    final distance = (target - _expandController.value).abs();
+    final ms = (300 * distance).clamp(80, 300).round();
+    return _expandController.animateTo(
+      target,
+      duration: Duration(milliseconds: ms),
+      curve: _settleCurve,
     );
   }
 
-  void _flushPendingExpand() {
-    if (!mounted || !_pendingExpand) return;
-    _pendingExpand = false;
-    _expand();
+  void _expand() {
+    if (_expandController.value >= 1) return;
+    unawaited(_settleTo(1));
+  }
+
+  void _collapse() {
+    if (_expandController.value <= 0) {
+      _pop();
+      return;
+    }
+    unawaited(_settleTo(0).whenComplete(_pop));
   }
 
   void _pop() {
@@ -150,9 +134,27 @@ class _PatternDockSheetState extends State<PatternDockSheet>
     _popController.forward(from: 0);
   }
 
-  void _toggle() => _expandController.status == AnimationStatus.completed
-      ? _collapse()
-      : _expand();
+  void _toggle() => _expandController.value > 0.5 ? _collapse() : _expand();
+
+  void _onDragStart(DragStartDetails details) {
+    _expandController.stop();
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    final delta = details.primaryDelta ?? 0; // + = finger moving down
+    _expandController.value -= delta / _dragRange;
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0; // px/s, + = down
+    final bool open;
+    if (velocity.abs() > 250) {
+      open = velocity < 0; // a fling decides
+    } else {
+      open = _expandController.value > 0.5; // otherwise nearest state
+    }
+    unawaited(_settleTo(open ? 1 : 0));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -161,18 +163,18 @@ class _PatternDockSheetState extends State<PatternDockSheet>
     return AnimatedBuilder(
       animation: Listenable.merge([_expandController, _popController]),
       builder: (context, _) {
-        final expand = CurvedAnimation(
-          parent: _expandController,
-          curve: Curves.easeOutCubic,
-        ).value;
+        // Linear on purpose: height must track the finger exactly.
+        final expand = _expandController.value;
 
         final availableHeight =
             widget.maxHeight ??
             MediaQuery.sizeOf(context).height *
                 PatternDockSheet._expandFraction;
-        final height =
-            PatternDockSheet.collapsedHeight +
-            (availableHeight - PatternDockSheet.collapsedHeight) * expand;
+        _dragRange = (availableHeight - PatternDockSheet.collapsedHeight).clamp(
+          1.0,
+          double.infinity,
+        );
+        final height = PatternDockSheet.collapsedHeight + _dragRange * expand;
 
         return Material(
           color: theme.colorScheme.surface,
@@ -187,12 +189,11 @@ class _PatternDockSheetState extends State<PatternDockSheet>
                   pattern: widget.pattern,
                   onStart: widget.onStart,
                   onToggle: _toggle,
-                  onExpand: _expand,
-                  onCollapse: _collapse,
+                  onDragStart: _onDragStart,
+                  onDragUpdate: _onDragUpdate,
+                  onDragEnd: _onDragEnd,
                   popScale: _popScale,
                 ),
-                // The details only exist while expanded, so a collapsed sheet
-                // costs nothing to build or keep alive.
                 if (expand > 0.01)
                   Expanded(
                     child: Opacity(
@@ -214,16 +215,18 @@ class _SheetHeader extends StatelessWidget {
     required this.pattern,
     required this.onStart,
     required this.onToggle,
-    required this.onExpand,
-    required this.onCollapse,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
     required this.popScale,
   });
 
   final BreathingPattern pattern;
   final VoidCallback onStart;
   final VoidCallback onToggle;
-  final VoidCallback onExpand;
-  final VoidCallback onCollapse;
+  final GestureDragStartCallback onDragStart;
+  final GestureDragUpdateCallback onDragUpdate;
+  final GestureDragEndCallback onDragEnd;
   final Animation<double> popScale;
 
   @override
@@ -233,14 +236,9 @@ class _SheetHeader extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onToggle,
-      onVerticalDragEnd: (details) {
-        final velocity = details.velocity.pixelsPerSecond.dy;
-        if (velocity < -250) {
-          onExpand();
-        } else if (velocity > 250) {
-          onCollapse();
-        }
-      },
+      onVerticalDragStart: onDragStart,
+      onVerticalDragUpdate: onDragUpdate,
+      onVerticalDragEnd: onDragEnd,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Column(
@@ -310,9 +308,7 @@ class _SheetHeader extends StatelessWidget {
   }
 }
 
-/// The expandable part of the sheet: everything there is to know about the
-/// pattern, without any action of its own — the Start button lives in the
-/// header and stays reachable while the details are open.
+/// The expandable part of the sheet.
 class _PatternDetailsList extends StatelessWidget {
   const _PatternDetailsList({required this.pattern});
 
@@ -328,21 +324,6 @@ class _PatternDetailsList extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            spacing: 12,
-            children: [
-              Icon(pattern.icon, color: theme.colorScheme.primary, size: 28),
-              Expanded(
-                child: Text(
-                  pattern.name,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
           Text(
             pattern.shortDescription,
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -524,9 +505,7 @@ class _BulletList extends StatelessWidget {
   }
 }
 
-/// Visually distinct card for safety-relevant contraindications — kept
-/// separate from the plain bullet styling used elsewhere so it reads as a
-/// caution rather than as just another list of tips.
+/// Visually distinct card for safety-relevant contraindications.
 class _ContraindicationsCard extends StatelessWidget {
   const _ContraindicationsCard({required this.contraindications});
 

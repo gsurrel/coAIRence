@@ -67,82 +67,76 @@ class _BreathePageState extends ConsumerState<BreathePage> {
         body: Stack(
           children: [
             const Positioned.fill(child: ShaderRouteBackdrop()),
-            Positioned.fill(child: BreathPatternBackdrop(pattern: pattern)),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SafeArea(child: BreathPatternBackdrop(pattern: pattern)),
+              ),
+            ),
             SafeArea(
-              child: Column(
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back_rounded),
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.maybePop(context),
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 500),
+                  child: switch (state.exerciseState) {
+                    ExerciseReady() => _PreStartOverlay(
+                      key: const ValueKey('pre-start'),
+                      pattern: pattern,
+                      targetDurationMinutes: state.targetDurationMinutes,
+                      onTargetDurationChanged:
+                          notifier.setTargetDurationMinutes,
+                      speedMultiplier: state.speedMultiplier,
+                      onSpeedMultiplierChanged: notifier.setSpeedMultiplier,
+                      computedRepetitions: repetitions,
+                      onStart: notifier.startExercise,
                     ),
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 500),
-                        child: switch (state.exerciseState) {
-                          ExerciseReady() => _PreStartOverlay(
-                            key: const ValueKey('pre-start'),
-                            pattern: pattern,
-                            targetDurationMinutes: state.targetDurationMinutes,
-                            onTargetDurationChanged:
-                                notifier.setTargetDurationMinutes,
-                            speedMultiplier: state.speedMultiplier,
-                            onSpeedMultiplierChanged:
-                                notifier.setSpeedMultiplier,
-                            computedRepetitions: repetitions,
-                            onStart: notifier.startExercise,
-                          ),
-                          ExerciseRunning() => BreathGuide(
-                            key: const ValueKey('exercise'),
-                            pattern: pattern,
-                            totalRepetitions: repetitions,
-                            speedMultiplier: state.speedMultiplier,
-                            showBackdrop: false,
-                            onExerciseCompleted: () async {
-                              final messenger = ScaffoldMessenger.of(context);
+                    ExerciseRunning() => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: BreathGuide(
+                        key: const ValueKey('exercise'),
+                        pattern: pattern,
+                        totalRepetitions: repetitions,
+                        speedMultiplier: state.speedMultiplier,
+                        showBackdrop: false,
+                        onExerciseCompleted: () async {
+                          final messenger = ScaffoldMessenger.of(context);
 
-                              unawaited(
-                                ref.read(breathCueServiceProvider).stop(),
-                              );
+                          unawaited(
+                            ref.read(breathCueServiceProvider).stop(),
+                          );
 
-                              final newlyUnlocked = await notifier
-                                  .completeExercise(pattern);
+                          final newlyUnlocked = await notifier.completeExercise(
+                            pattern,
+                          );
 
-                              if (newlyUnlocked.isNotEmpty) {
-                                final message = newlyUnlocked.length == 1
-                                    ? 'Achievement unlocked: '
-                                          '${newlyUnlocked.first.title}'
-                                    : '${newlyUnlocked.length} achievements '
-                                          'unlocked: '
-                                          '${newlyUnlocked.map((achievement) => achievement.title).join(', ')}';
+                          if (newlyUnlocked.isNotEmpty) {
+                            final message = newlyUnlocked.length == 1
+                                ? 'Achievement unlocked: '
+                                      '${newlyUnlocked.first.title}'
+                                : '${newlyUnlocked.length} achievements '
+                                      'unlocked: '
+                                      '${newlyUnlocked.map((achievement) => achievement.title).join(', ')}';
 
-                                final iconToShow = newlyUnlocked.length == 1
-                                    ? newlyUnlocked.first.icon
-                                    : Icons.emoji_events;
+                            final iconToShow = newlyUnlocked.length == 1
+                                ? newlyUnlocked.first.icon
+                                : Icons.emoji_events;
 
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Row(
-                                      spacing: 12,
-                                      children: [
-                                        Icon(iconToShow, size: 24),
-                                        Expanded(child: Text(message)),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Row(
+                                  spacing: 12,
+                                  children: [
+                                    Icon(iconToShow, size: 24),
+                                    Expanded(child: Text(message)),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
                         },
                       ),
                     ),
-                  ),
-                ],
+                  },
+                ),
               ),
             ),
           ],

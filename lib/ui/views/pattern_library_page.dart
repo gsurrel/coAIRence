@@ -1,12 +1,9 @@
-import 'dart:async';
-
-import 'package:coairence/data/models/breathing_pattern.dart';
 import 'package:coairence/data/models/pattern_tag.dart';
 import 'package:coairence/ui/navigation/app_navigation.dart';
 import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
 import 'package:coairence/ui/views/breathe_page.dart';
 import 'package:coairence/ui/widgets/pattern_card.dart';
-import 'package:coairence/ui/widgets/pattern_details_sheet.dart';
+import 'package:coairence/ui/widgets/pattern_dock_sheet.dart';
 import 'package:coairence/ui/widgets/pattern_tag_icon.dart';
 import 'package:coairence/ui/widgets/shader_route_backdrop.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,18 +17,24 @@ Future<void> openPatternLibrary(
 }) async {
   ref
       .read(breathPageProvider.notifier)
-      .setFilterTags(
-        filter == null ? const [] : [filter],
-      );
+      .setFilterTags(filter == null ? const [] : [filter]);
   await pushZoom<void>(context, (_) => const PatternLibraryPage());
 }
 
 /// Full-screen pattern picker.
-class PatternLibraryPage extends ConsumerWidget {
+class PatternLibraryPage extends ConsumerStatefulWidget {
   const PatternLibraryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PatternLibraryPage> createState() => _PatternLibraryPageState();
+}
+
+class _PatternLibraryPageState extends ConsumerState<PatternLibraryPage> {
+  final PatternDockSheetController _sheetController =
+      PatternDockSheetController();
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(breathPageProvider);
     final patterns = state.patterns;
     final selectedPattern = state.selectedPattern;
@@ -73,7 +76,13 @@ class PatternLibraryPage extends ConsumerWidget {
                           ),
                         )
                       : GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                          // Keep the grid clear of the collapsed dock sheet.
+                          padding: const EdgeInsets.fromLTRB(
+                            16,
+                            8,
+                            16,
+                            PatternDockSheet.collapsedHeight + 12,
+                          ),
                           gridDelegate:
                               const SliverGridDelegateWithMaxCrossAxisExtent(
                                 maxCrossAxisExtent: 320,
@@ -91,8 +100,16 @@ class PatternLibraryPage extends ConsumerWidget {
                               onTap: () => ref
                                   .read(breathPageProvider.notifier)
                                   .updateSelectedPattern(pattern),
-                              onShowDetails: () =>
-                                  _showDetails(context, ref, pattern),
+                              onShowDetails: () {
+                                // The card's details button selects the
+                                // pattern, lets the sheet run its
+                                // change animation, then unrolls the new
+                                // pattern's details.
+                                ref
+                                    .read(breathPageProvider.notifier)
+                                    .updateSelectedPattern(pattern);
+                                _sheetController.expandAfterPatternChange();
+                              },
                             );
                           },
                         ),
@@ -100,36 +117,20 @@ class PatternLibraryPage extends ConsumerWidget {
               ],
             ),
           ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: PatternDockSheet(
+                controller: _sheetController,
+                pattern: selectedPattern,
+                onStart: () => startExercise(context, ref, selectedPattern),
+              ),
+            ),
+          ),
         ],
-      ),
-      bottomNavigationBar: _StartBar(
-        pattern: selectedPattern,
-        onStart: () => startExercise(context, ref, selectedPattern),
-      ),
-    );
-  }
-
-  void _showDetails(
-    BuildContext context,
-    WidgetRef ref,
-    BreathingPattern pattern,
-  ) {
-    unawaited(
-      showModalBottomSheet<void>(
-        context: context,
-        useSafeArea: true,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (sheetContext) => PatternDetailsSheet(
-          pattern: pattern,
-          onStart: () {
-            ref
-                .read(breathPageProvider.notifier)
-                .updateSelectedPattern(pattern);
-            Navigator.pop(sheetContext);
-            unawaited(startExercise(context, ref, pattern));
-          },
-        ),
       ),
     );
   }
@@ -156,67 +157,6 @@ class _FilterBar extends StatelessWidget {
               onTap: () => onSelect(tag),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// Persistent action bar that starts the selected pattern.
-class _StartBar extends StatelessWidget {
-  const _StartBar({required this.pattern, required this.onStart});
-
-  final BreathingPattern pattern;
-  final VoidCallback onStart;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Row(
-          children: [
-            Icon(
-              pattern.icon,
-              color: pattern.accentColor ?? theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: Column(
-                  key: ValueKey(pattern.id),
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Ready to breathe',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      pattern.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            FilledButton.icon(
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Start'),
-              onPressed: onStart,
-            ),
-          ],
-        ),
       ),
     );
   }

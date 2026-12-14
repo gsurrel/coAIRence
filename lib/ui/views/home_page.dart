@@ -3,7 +3,8 @@ import 'package:coairence/data/models/pattern_tag.dart';
 import 'package:coairence/ui/theme/pattern_tag_style.dart';
 import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
 import 'package:coairence/ui/viewmodels/home_page_provider.dart';
-import 'package:coairence/ui/viewmodels/main_scaffold_provider.dart';
+import 'package:coairence/ui/views/breathe_page.dart';
+import 'package:coairence/ui/views/pattern_library_page.dart';
 import 'package:coairence/ui/widgets/stretching_wrap.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,18 +29,19 @@ class _HomePageState extends ConsumerState<HomePage> {
     });
   }
 
-  void _navigateToBreathe(BreathingPattern pattern) {
-    final patterns = ref.read(breathPageProvider).allPatterns;
-    if (patterns.any((p) => p.name == pattern.name)) {
-      ref.read(breathPageProvider.notifier).setFilterTags(const []);
-      ref.read(breathPageProvider.notifier).updateSelectedPattern(pattern);
-      ref.read(mainScaffoldTabProvider.notifier).tab = 2;
-    }
+  void _startExercise(BreathingPattern pattern) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => BreathePage(pattern: pattern)),
+    );
   }
 
-  void _navigateToLibrary(PatternTag tag) {
-    ref.read(breathPageProvider.notifier).setFilterTags([tag]);
-    ref.read(mainScaffoldTabProvider.notifier).tab = 1;
+  void _openLibrary({PatternTag? filter}) {
+    ref
+        .read(breathPageProvider.notifier)
+        .setFilterTags(filter == null ? const [] : [filter]);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PatternLibraryPage()),
+    );
   }
 
   @override
@@ -81,7 +83,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     pattern: state?.suggestedPattern,
                     isLoading: isLoading,
                     onTap: state?.suggestedPattern != null
-                        ? () => _navigateToBreathe(state!.suggestedPattern!)
+                        ? () => _startExercise(state!.suggestedPattern!)
                         : null,
                   ),
                 ),
@@ -101,7 +103,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       pattern: state?.lastPattern,
                       isLoading: isLoading,
                       onTap: state?.lastPattern != null
-                          ? () => _navigateToBreathe(state!.lastPattern!)
+                          ? () => _startExercise(state!.lastPattern!)
                           : null,
                     ),
                   ),
@@ -115,7 +117,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     pattern: state?.mostUsedPattern,
                     isLoading: isLoading,
                     onTap: state?.mostUsedPattern != null
-                        ? () => _navigateToBreathe(state!.mostUsedPattern!)
+                        ? () => _startExercise(state!.mostUsedPattern!)
                         : null,
                   ),
                 ),
@@ -132,7 +134,21 @@ class _HomePageState extends ConsumerState<HomePage> {
                 _StaggeredItem(
                   visible: _hasEntranceAnimated,
                   delayMs: 550,
-                  child: _MoodSelector(onTap: _navigateToLibrary),
+                  child: _MoodSelector(
+                    onTap: (tag) => _openLibrary(filter: tag),
+                  ),
+                ),
+                _StaggeredItem(
+                  visible: _hasEntranceAnimated,
+                  delayMs: 650,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.grid_view_rounded),
+                      label: const Text('Browse all patterns'),
+                      onPressed: _openLibrary,
+                    ),
+                  ),
                 ),
               ],
             ),

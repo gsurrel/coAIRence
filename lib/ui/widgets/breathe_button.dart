@@ -12,7 +12,7 @@ class BreatheButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 32),
       ),
       onPressed: onPressed,
-      child: const Text('Breathe', style: TextStyle(fontSize: 34)),
+      child: const Text('Start', style: TextStyle(fontSize: 34)),
     );
   }
 }

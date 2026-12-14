@@ -11,9 +11,12 @@ import 'package:coairence/ui/widgets/pattern_info_panel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The exercise route.
 @immutable
 class BreathePage extends ConsumerStatefulWidget {
-  const BreathePage({super.key});
+  const BreathePage({required this.pattern, super.key});
+
+  final BreathingPattern pattern;
 
   @override
   ConsumerState<BreathePage> createState() => _BreathePageState();
@@ -25,6 +28,7 @@ class _BreathePageState extends ConsumerState<BreathePage> {
   @override
   void initState() {
     super.initState();
+    ref.read(breathPageProvider.notifier).updateSelectedPattern(widget.pattern);
     _synth = ref.read(breathSynthServiceProvider);
     unawaited(_synth?.initialize());
   }
@@ -34,82 +38,100 @@ class _BreathePageState extends ConsumerState<BreathePage> {
     final state = ref.watch(breathPageProvider);
     final notifier = ref.read(breathPageProvider.notifier);
     final pattern = state.selectedPattern;
-    final showButton = state.showButton;
-    final targetDurationMinutes = state.targetDurationMinutes;
-    final speedMultiplier = state.speedMultiplier;
-    final computedRepetitions = state.computedRepetitions;
 
     return PopScope(
       // While an exercise is running, swallow the back navigation so we can
-      // abort it ourselves instead of letting the app pop/close underneath
-      // it.
-      canPop: !state.isExercising,
+      // abort it ourselves instead of letting the route pop underneath it.
+      canPop: switch (state.exerciseState) {
+        ExerciseReady() => true,
+        ExerciseRunning() => false,
+      },
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         unawaited(_synth?.stop());
         notifier.abortExercise();
       },
       child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 48),
-          child: Center(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 500),
-              child: showButton
-                  ? _PreStartOverlay(
-                      key: const ValueKey('pre-start'),
-                      pattern: pattern,
-                      targetDurationMinutes: targetDurationMinutes,
-                      onTargetDurationChanged:
-                          notifier.setTargetDurationMinutes,
-                      speedMultiplier: speedMultiplier,
-                      onSpeedMultiplierChanged: notifier.setSpeedMultiplier,
-                      computedRepetitions: computedRepetitions,
-                      onStart: () {
-                        unawaited(_synth?.start());
-                        notifier.toggleShowButton();
-                      },
-                    )
-                  : BreathGuide(
-                      key: const ValueKey('exercise'),
-                      pattern: pattern,
-                      totalRepetitions: computedRepetitions,
-                      speedMultiplier: speedMultiplier,
-                      onExerciseCompleted: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-
-                        await _synth?.stop();
-
-                        final newlyUnlocked = await notifier.completeExercise();
-
-                        if (newlyUnlocked.isNotEmpty) {
-                          // Determine the message text
-                          final message = newlyUnlocked.length == 1
-                              ? 'Achievement unlocked: ${newlyUnlocked.first.title}'
-                              : '${newlyUnlocked.length} achievements unlocked: '
-                                    '${newlyUnlocked.map((achievement) => achievement.title).join(', ')}';
-
-                          final iconToShow = newlyUnlocked.length == 1
-                              ? newlyUnlocked.first.icon
-                              : Icons.emoji_events;
-
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Row(
-                                spacing: 12,
-                                children: [
-                                  Icon(iconToShow, size: 24),
-                                  Expanded(child: Text(message)),
-                                ],
-                              ),
-                            ),
-                          );
-                        }
-                      },
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        body: Stack(
+          children: [
+            Positioned.fill(child: BreathPatternBackdrop(pattern: pattern)),
+            SafeArea(
+              child: Column(
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      tooltip: 'Back',
+                      onPressed: () => Navigator.maybePop(context),
                     ),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 500),
+                        child: switch (state.exerciseState) {
+                          ExerciseReady() => _PreStartOverlay(
+                            key: const ValueKey('pre-start'),
+                            pattern: pattern,
+                            targetDurationMinutes: state.targetDurationMinutes,
+                            onTargetDurationChanged:
+                                notifier.setTargetDurationMinutes,
+                            speedMultiplier: state.speedMultiplier,
+                            onSpeedMultiplierChanged:
+                                notifier.setSpeedMultiplier,
+                            computedRepetitions: state.computedRepetitions,
+                            onStart: notifier.startExercise,
+                          ),
+                          ExerciseRunning() => BreathGuide(
+                            key: const ValueKey('exercise'),
+                            pattern: pattern,
+                            totalRepetitions: state.computedRepetitions,
+                            speedMultiplier: state.speedMultiplier,
+                            showBackdrop: false,
+                            onExerciseCompleted: () async {
+                              final messenger = ScaffoldMessenger.of(context);
+
+                              await _synth?.stop();
+
+                              final newlyUnlocked = await notifier
+                                  .completeExercise();
+
+                              if (newlyUnlocked.isNotEmpty) {
+                                final message = newlyUnlocked.length == 1
+                                    ? 'Achievement unlocked: '
+                                          '${newlyUnlocked.first.title}'
+                                    : '${newlyUnlocked.length} achievements '
+                                          'unlocked: '
+                                          '${newlyUnlocked.map((achievement) => achievement.title).join(', ')}';
+
+                                final iconToShow = newlyUnlocked.length == 1
+                                    ? newlyUnlocked.first.icon
+                                    : Icons.emoji_events;
+
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Row(
+                                      spacing: 12,
+                                      children: [
+                                        Icon(iconToShow, size: 24),
+                                        Expanded(child: Text(message)),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -138,32 +160,25 @@ class _PreStartOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        BreathPatternBackdrop(pattern: pattern),
-        Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).padding.bottom,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 24,
-              children: [
-                PatternInfoPanel(pattern: pattern),
-                ExerciseConfigControls(
-                  targetDurationMinutes: targetDurationMinutes,
-                  onTargetDurationChanged: onTargetDurationChanged,
-                  speedMultiplier: speedMultiplier,
-                  onSpeedMultiplierChanged: onSpeedMultiplierChanged,
-                  computedRepetitions: computedRepetitions,
-                ),
-                BreatheButton(onPressed: onStart),
-              ],
-            ),
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).padding.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 24,
+        children: [
+          PatternInfoPanel(pattern: pattern),
+          ExerciseConfigControls(
+            targetDurationMinutes: targetDurationMinutes,
+            onTargetDurationChanged: onTargetDurationChanged,
+            speedMultiplier: speedMultiplier,
+            onSpeedMultiplierChanged: onSpeedMultiplierChanged,
+            computedRepetitions: computedRepetitions,
           ),
-        ),
-      ],
+          BreatheButton(onPressed: onStart),
+        ],
+      ),
     );
   }
 }

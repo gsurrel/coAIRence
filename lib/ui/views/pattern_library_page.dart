@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:coairence/data/models/breathing_pattern.dart';
 import 'package:coairence/data/models/pattern_tag.dart';
+import 'package:coairence/ui/navigation/app_navigation.dart';
 import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
 import 'package:coairence/ui/views/breathe_page.dart';
 import 'package:coairence/ui/widgets/pattern_card.dart';
 import 'package:coairence/ui/widgets/pattern_details_sheet.dart';
 import 'package:coairence/ui/widgets/pattern_tag_icon.dart';
+import 'package:coairence/ui/widgets/shader_route_backdrop.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,9 +23,7 @@ Future<void> openPatternLibrary(
       .setFilterTags(
         filter == null ? const [] : [filter],
       );
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const PatternLibraryPage()),
-  );
+  await pushZoom<void>(context, (_) => const PatternLibraryPage());
 }
 
 /// Full-screen pattern picker.
@@ -38,53 +38,67 @@ class PatternLibraryPage extends ConsumerWidget {
     final activeFilter = state.filterTags.firstOrNull;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Choose a pattern')),
-      body: Column(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        title: const Text('Choose a pattern'),
+      ),
+      body: Stack(
         children: [
-          _FilterBar(
-            activeFilter: activeFilter,
-            onSelect: (tag) {
-              ref
-                  .read(breathPageProvider.notifier)
-                  .setFilterTags(activeFilter == tag ? const [] : [tag]);
-            },
-          ),
-          Expanded(
-            child: patterns.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'No patterns match this filter.',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    ),
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 320,
-                          childAspectRatio: 0.45,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
+          const Positioned.fill(child: ShaderRouteBackdrop()),
+          SafeArea(
+            child: Column(
+              children: [
+                // Room for the transparent app bar that overlays the backdrop.
+                const SizedBox(height: kToolbarHeight),
+                _FilterBar(
+                  activeFilter: activeFilter,
+                  onSelect: (tag) {
+                    ref
+                        .read(breathPageProvider.notifier)
+                        .setFilterTags(activeFilter == tag ? const [] : [tag]);
+                  },
+                ),
+                Expanded(
+                  child: patterns.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              'No patterns match this filter.',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                          ),
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 320,
+                                childAspectRatio: 0.45,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 16,
+                              ),
+                          itemCount: patterns.length,
+                          itemBuilder: (context, index) {
+                            final pattern = patterns[index];
+                            return PatternCard(
+                              key: ValueKey(pattern.id),
+                              pattern: pattern,
+                              isSelected: pattern.id == selectedPattern.id,
+                              onTap: () => ref
+                                  .read(breathPageProvider.notifier)
+                                  .updateSelectedPattern(pattern),
+                              onShowDetails: () =>
+                                  _showDetails(context, ref, pattern),
+                            );
+                          },
                         ),
-                    itemCount: patterns.length,
-                    itemBuilder: (context, index) {
-                      final pattern = patterns[index];
-                      return PatternCard(
-                        key: ValueKey(pattern.id),
-                        pattern: pattern,
-                        isSelected: pattern.id == selectedPattern.id,
-                        onTap: () => ref
-                            .read(breathPageProvider.notifier)
-                            .updateSelectedPattern(pattern),
-                        onShowDetails: () =>
-                            _showDetails(context, ref, pattern),
-                      );
-                    },
-                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

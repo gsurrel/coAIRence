@@ -1,3 +1,4 @@
+import 'package:coairence/data/models/breathing_pattern.dart';
 import 'package:coairence/data/models/pattern_tag.dart';
 import 'package:coairence/ui/navigation/app_navigation.dart';
 import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
@@ -75,42 +76,20 @@ class _PatternLibraryPageState extends ConsumerState<PatternLibraryPage> {
                             ),
                           ),
                         )
-                      : GridView.builder(
-                          // Keep the grid clear of the collapsed dock sheet.
-                          padding: const EdgeInsets.fromLTRB(
-                            16,
-                            8,
-                            16,
-                            PatternDockSheet.collapsedHeight + 12,
-                          ),
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 320,
-                                childAspectRatio: 0.45,
-                                crossAxisSpacing: 16,
-                                mainAxisSpacing: 16,
-                              ),
-                          itemCount: patterns.length,
-                          itemBuilder: (context, index) {
-                            final pattern = patterns[index];
-                            return PatternCard(
-                              key: ValueKey(pattern.id),
-                              pattern: pattern,
-                              isSelected: pattern.id == selectedPattern.id,
-                              onTap: () => ref
-                                  .read(breathPageProvider.notifier)
-                                  .updateSelectedPattern(pattern),
-                              onShowDetails: () {
-                                // The card's details button selects the
-                                // pattern, lets the sheet run its
-                                // change animation, then unrolls the new
-                                // pattern's details.
-                                ref
-                                    .read(breathPageProvider.notifier)
-                                    .updateSelectedPattern(pattern);
-                                _sheetController.expandAfterPatternChange();
-                              },
-                            );
+                      : _PatternGrid(
+                          patterns: patterns,
+                          selectedPatternId: selectedPattern.id,
+                          onSelect: (pattern) => ref
+                              .read(breathPageProvider.notifier)
+                              .updateSelectedPattern(pattern),
+                          onShowDetails: (pattern) {
+                            // The card's details button selects the pattern,
+                            // lets the sheet run its change animation, then
+                            // unrolls the new pattern's details.
+                            ref
+                                .read(breathPageProvider.notifier)
+                                .updateSelectedPattern(pattern);
+                            _sheetController.expandAfterPatternChange();
                           },
                         ),
                 ),
@@ -131,6 +110,126 @@ class _PatternLibraryPageState extends ConsumerState<PatternLibraryPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The pattern grid.
+///
+/// Grid first shows cheap skeleton cards until the route's transition
+/// is over, then cross-fades to the real cards.
+class _PatternGrid extends StatefulWidget {
+  const _PatternGrid({
+    required this.patterns,
+    required this.selectedPatternId,
+    required this.onSelect,
+    required this.onShowDetails,
+  });
+
+  final List<BreathingPattern> patterns;
+  final String selectedPatternId;
+  final ValueChanged<BreathingPattern> onSelect;
+  final ValueChanged<BreathingPattern> onShowDetails;
+
+  @override
+  State<_PatternGrid> createState() => _PatternGridState();
+}
+
+class _PatternGridState extends State<_PatternGrid> {
+  bool _transitionSettled = false;
+  Animation<double>? _listenedAnimation;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_transitionSettled) return;
+
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null || animation.status == AnimationStatus.completed) {
+      // Initial route (no transition to wait for) or already settled.
+      _transitionSettled = true;
+      return;
+    }
+
+    _listenedAnimation?.removeStatusListener(_onRouteAnimationStatus);
+    _listenedAnimation = animation..addStatusListener(_onRouteAnimationStatus);
+  }
+
+  void _onRouteAnimationStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    _listenedAnimation?.removeStatusListener(_onRouteAnimationStatus);
+    _listenedAnimation = null;
+    if (mounted) setState(() => _transitionSettled = true);
+  }
+
+  @override
+  void dispose() {
+    _listenedAnimation?.removeStatusListener(_onRouteAnimationStatus);
+    super.dispose();
+  }
+
+  static const _gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+    maxCrossAxisExtent: 320,
+    childAspectRatio: 0.45,
+    crossAxisSpacing: 16,
+    mainAxisSpacing: 16,
+  );
+
+  EdgeInsets _padding(BuildContext context) => const EdgeInsets.fromLTRB(
+    16,
+    8,
+    16,
+    PatternDockSheet.collapsedHeight + 12,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 250),
+      child: _transitionSettled
+          ? KeyedSubtree(
+              key: const ValueKey('pattern-grid'),
+              child: _buildGrid(context),
+            )
+          : KeyedSubtree(
+              key: const ValueKey('pattern-grid-skeleton'),
+              child: _buildSkeleton(context),
+            ),
+    );
+  }
+
+  Widget _buildGrid(BuildContext context) => GridView.builder(
+    padding: _padding(context),
+    gridDelegate: _gridDelegate,
+    itemCount: widget.patterns.length,
+    itemBuilder: (context, index) {
+      final pattern = widget.patterns[index];
+      return PatternCard(
+        key: ValueKey(pattern.id),
+        pattern: pattern,
+        isSelected: pattern.id == widget.selectedPatternId,
+        onTap: () => widget.onSelect(pattern),
+        onShowDetails: () => widget.onShowDetails(pattern),
+      );
+    },
+  );
+
+  /// Same layout as the real grid, but each cell is a plain decorated box so
+  /// the first frames of the route transition cost almost nothing.
+  Widget _buildSkeleton(BuildContext context) {
+    final theme = Theme.of(context);
+    return GridView.builder(
+      padding: _padding(context),
+      gridDelegate: _gridDelegate,
+      itemCount: widget.patterns.length,
+      itemBuilder: (context, index) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest.withValues(
+            alpha: 0.25,
+          ),
+          borderRadius: BorderRadius.circular(16),
+        ),
       ),
     );
   }

@@ -44,10 +44,32 @@ class _ShaderBackdropState extends State<ShaderBackdrop> {
 
   Size? _lastLayoutSize;
 
+  late final AppLifecycleListener _lifecycleListener;
+
   @override
   void initState() {
     super.initState();
+    // A GPU-backed snapshot taken before the app was backgrounded can be
+    // invalid after Android recreates the surface. Drop it on resume so the
+    // next frame paints the shader live and then re-captures a fresh image.
+    _lifecycleListener = AppLifecycleListener(onResume: _handleResume);
     unawaited(_loadShader());
+  }
+
+  void _handleResume() {
+    if (!mounted) return;
+
+    _captureRequestId++;
+    _isCapturing = false;
+    final stale = _frozenImage;
+    setState(() {
+      _frozenImage = null;
+      _frozenForSize = null;
+    });
+
+    // The previous frame's layer may still reference the old bitmap; release
+    // it only after the resumed frame has been drawn.
+    WidgetsBinding.instance.addPostFrameCallback((_) => stale?.dispose());
   }
 
   Future<void> _loadShader() async {
@@ -75,6 +97,7 @@ class _ShaderBackdropState extends State<ShaderBackdrop> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _frozenImage?.dispose();
     super.dispose();
   }

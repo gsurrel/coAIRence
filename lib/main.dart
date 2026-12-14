@@ -1,4 +1,5 @@
 import 'package:coairence/ui/views/main_scaffold.dart';
+import 'package:coairence/ui/widgets/android_back_to_background.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +22,6 @@ class CoAIRenceApp extends StatelessWidget {
         ),
       ),
     ),
-    home: const MainScaffold(),
+    home: const AndroidBackToBackground(child: MainScaffold()),
   );
 }

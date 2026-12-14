@@ -140,11 +140,7 @@ class ProfilePage extends ConsumerWidget {
                       label: const Text('Clear'),
                       onPressed: () async {
                         await ref.read(profileServiceProvider).clearData();
-                        ref
-                          ..invalidate(sessionsProvider)
-                          ..invalidate(statsProvider)
-                          ..invalidate(achievementsProvider)
-                          ..invalidate(mostUsedPatternNameProvider);
+                        ref.invalidateProfileData();
                       },
                     ),
                   ],

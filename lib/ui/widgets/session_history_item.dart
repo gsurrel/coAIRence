@@ -1,7 +1,9 @@
 import 'package:coairence/data/models/exercise_session.dart';
+import 'package:coairence/ui/viewmodels/data_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class SessionHistoryItem extends StatelessWidget {
+class SessionHistoryItem extends ConsumerWidget {
   const SessionHistoryItem({required this.session, super.key});
 
   final ExerciseSession session;
@@ -16,16 +18,26 @@ class SessionHistoryItem extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final duration = Duration(seconds: session.durationSeconds);
+    final patterns = ref.watch(breatheRepositoryProvider).patterns;
+    final pattern = patterns
+        .where((candidate) => candidate.id == session.patternId)
+        .firstOrNull;
 
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: theme.colorScheme.primaryContainer,
-        child: Icon(Icons.air, color: theme.colorScheme.onPrimaryContainer),
+        child: Icon(
+          pattern?.icon ?? Icons.air,
+          color: theme.colorScheme.onPrimaryContainer,
+        ),
       ),
-      title: Text(session.patternId, style: theme.textTheme.titleMedium),
+      title: Text(
+        pattern?.name ?? session.patternId,
+        style: theme.textTheme.titleMedium,
+      ),
       subtitle: Text(
         '${session.cyclesCompleted} cycles • ${duration.inMinutes}m ${duration.inSeconds % 60}s',
         style: theme.textTheme.bodySmall,

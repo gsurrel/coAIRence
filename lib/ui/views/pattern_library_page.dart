@@ -54,8 +54,6 @@ class _PatternLibraryPageState extends ConsumerState<PatternLibraryPage> {
           SafeArea(
             child: Column(
               children: [
-                // Room for the transparent app bar that overlays the backdrop.
-                const SizedBox(height: kToolbarHeight),
                 _FilterBar(
                   activeFilter: activeFilter,
                   onSelect: (tag) {
@@ -82,15 +80,6 @@ class _PatternLibraryPageState extends ConsumerState<PatternLibraryPage> {
                           onSelect: (pattern) => ref
                               .read(breathPageProvider.notifier)
                               .updateSelectedPattern(pattern),
-                          onShowDetails: (pattern) {
-                            // The card's details button selects the pattern,
-                            // lets the sheet run its change animation, then
-                            // unrolls the new pattern's details.
-                            ref
-                                .read(breathPageProvider.notifier)
-                                .updateSelectedPattern(pattern);
-                            _sheetController.expandAfterPatternChange();
-                          },
                         ),
                 ),
               ],
@@ -124,13 +113,11 @@ class _PatternGrid extends StatefulWidget {
     required this.patterns,
     required this.selectedPatternId,
     required this.onSelect,
-    required this.onShowDetails,
   });
 
   final List<BreathingPattern> patterns;
   final String selectedPatternId;
   final ValueChanged<BreathingPattern> onSelect;
-  final ValueChanged<BreathingPattern> onShowDetails;
 
   @override
   State<_PatternGrid> createState() => _PatternGridState();
@@ -210,7 +197,6 @@ class _PatternGridState extends State<_PatternGrid> {
         pattern: pattern,
         isSelected: pattern.id == widget.selectedPatternId,
         onTap: () => widget.onSelect(pattern),
-        onShowDetails: () => widget.onShowDetails(pattern),
       );
     },
   );

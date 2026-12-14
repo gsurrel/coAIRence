@@ -32,7 +32,7 @@ final achievementsProvider = FutureProvider<List<AchievementProgress>>((
   return ref.watch(profileServiceProvider).getAchievements();
 });
 
-final mostUsedPatternNameProvider = FutureProvider<String?>((ref) async {
+final mostUsedPatternIdProvider = FutureProvider<String?>((ref) async {
   return ref.watch(profileServiceProvider).getMostUsedPatternId();
 });
 
@@ -47,6 +47,16 @@ extension ProfileDataInvalidation on Ref {
     invalidate(sessionsProvider);
     invalidate(statsProvider);
     invalidate(achievementsProvider);
-    invalidate(mostUsedPatternNameProvider);
+    invalidate(mostUsedPatternIdProvider);
+  }
+}
+
+/// Widget-facing counterpart of [ProfileDataInvalidation].
+extension WidgetRefProfileDataInvalidation on WidgetRef {
+  void invalidateProfileData() {
+    invalidate(sessionsProvider);
+    invalidate(statsProvider);
+    invalidate(achievementsProvider);
+    invalidate(mostUsedPatternIdProvider);
   }
 }

@@ -1,4 +1,3 @@
-import 'package:coairence/data/models/achievement.dart';
 import 'package:coairence/data/models/exercise_session.dart';
 import 'package:coairence/data/models/result.dart';
 import 'package:coairence/data/repositories/safe_execution.dart';
@@ -6,10 +5,41 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+/// Schema version of the local profile database.
+enum ProfileSchemaVersion {
+  /// Draft schema, which stored `patternName` before pattern IDs existed.
+  legacy(1),
+
+  /// Current schema: sessions store a stable `patternId`.
+  patternId(2);
+
+  const ProfileSchemaVersion(this.number);
+
+  /// Integer stored in SQLite's `PRAGMA user_version`.
+  final int number;
+
+  /// The version a freshly created database is written at.
+  static const ProfileSchemaVersion current = patternId;
+}
+
 class ProfileRepository {
+  ProfileRepository({
+    DatabaseFactory? databaseFactory,
+    this._databasePath,
+  }) : _databaseFactory = databaseFactory ?? _defaultDatabaseFactory;
+
+  /// Global sqflite factory, used when no [DatabaseFactory] is injected.
+  ///
+  /// Wrapped in a getter because the `databaseFactory` parameter above would
+  /// otherwise shadow the top-level `databaseFactory` in the initializer list.
+  static DatabaseFactory get _defaultDatabaseFactory => databaseFactory;
+
   /// Set to true during development to simulate slow DB/network.
   // ignore: no_literal_bool_comparisons
   static const bool _simulateSlowLoad = kDebugMode && true;
+
+  final DatabaseFactory _databaseFactory;
+  final String? _databasePath;
 
   Database? _database;
 
@@ -24,18 +54,18 @@ class ProfileRepository {
   }
 
   Future<Database> _initDatabase() async {
-    final dbPath = await getDatabasesPath();
-    final path = p.join(dbPath, 'profile.db');
+    final path =
+        _databasePath ??
+        p.join(await _databaseFactory.getDatabasesPath(), 'profile.db');
 
-    // Uncomment during active schema development to guarantee a fresh DB
-    // if (kDebugMode) {
-    //   await deleteDatabase(path);
-    // }
-
-    return openDatabase(
+    return _databaseFactory.openDatabase(
       path,
-      version: 1,
-      onCreate: _onCreate,
+      options: OpenDatabaseOptions(
+        version: ProfileSchemaVersion.current.number,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+        onDowngrade: _onDowngrade,
+      ),
     );
   }
 
@@ -50,6 +80,12 @@ class ProfileRepository {
         localHour INTEGER NOT NULL
       )
     ''');
+    await db.execute(
+      'CREATE INDEX idx_sessions_timestamp ON sessions (timestamp)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_sessions_pattern_id ON sessions (patternId)',
+    );
 
     await db.execute('''
       CREATE TABLE stats (
@@ -71,6 +107,28 @@ class ProfileRepository {
       {'id': 1, 'longestStreak': 0},
       conflictAlgorithm: ConflictAlgorithm.ignore,
     );
+  }
+
+  /// Brings a pre-release database to the current schema.
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    debugPrint(
+      '[ProfileDb] upgrading $oldVersion -> $newVersion: resetting local data',
+    );
+    await _resetSchema(db);
+  }
+
+  Future<void> _onDowngrade(Database db, int oldVersion, int newVersion) async {
+    debugPrint(
+      '[ProfileDb] downgrading $oldVersion -> $newVersion: resetting local data',
+    );
+    await _resetSchema(db);
+  }
+
+  Future<void> _resetSchema(Database db) async {
+    await db.execute('DROP TABLE IF EXISTS sessions');
+    await db.execute('DROP TABLE IF EXISTS stats');
+    await db.execute('DROP TABLE IF EXISTS unlocked_achievements');
+    await _onCreate(db, ProfileSchemaVersion.current.number);
   }
 
   // ---------------------------------------------------------------------------
@@ -98,7 +156,7 @@ class ProfileRepository {
     });
   }
 
-  /// Returns all metrics needed by [AchievementMetric] in a single query.
+  /// Returns all metrics needed by the achievement evaluation layer in a single query.
   /// Keys match the SQL aliases consumed by the achievement evaluation layer.
   Future<Result<Map<String, dynamic>>> getAggregateStats() async {
     return SafeExecution.safe(() async {
@@ -108,7 +166,7 @@ class ProfileRepository {
         COUNT(*) AS totalSessions,
         COALESCE(SUM(durationSeconds), 0) AS totalDurationSeconds,
         COALESCE(SUM(cyclesCompleted), 0) AS totalCycles,
-        SUM(CASE WHEN localHour BETWEEN 5 AND 8 THEN 1 ELSE 0 END) AS morningSessions,
+        COALESCE(SUM(CASE WHEN localHour BETWEEN 5 AND 8 THEN 1 ELSE 0 END), 0) AS morningSessions,
         COUNT(DISTINCT strftime('%Y-W%W', timestamp)) AS distinctWeeks,
         COUNT(DISTINCT patternId) AS distinctPatterns
       FROM sessions
@@ -204,5 +262,14 @@ class ProfileRepository {
       await txn.update('stats', {'longestStreak': 0}, where: 'id = 1');
       await txn.delete('unlocked_achievements');
     });
+  }
+
+  /// Closes the underlying database connection.
+  ///
+  /// Used by tests to release a temporary file between cases. Production code
+  /// keeps the connection open for the lifetime of the app.
+  Future<void> close() async {
+    await _database?.close();
+    _database = null;
   }
 }

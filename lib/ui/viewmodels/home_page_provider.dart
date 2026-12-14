@@ -20,16 +20,18 @@ class HomePageState {
 final homePageProvider = FutureProvider<HomePageState>((ref) async {
   // Await all async dependencies so loading/error propagates correctly
   final sessions = await ref.watch(sessionsProvider.future);
-  final mostUsedName = await ref.watch(mostUsedPatternNameProvider.future);
+  final mostUsedPatternId = await ref.watch(mostUsedPatternIdProvider.future);
   final patterns = ref.watch(breatheRepositoryProvider).patterns;
 
   final lastPattern = sessions.isEmpty
       ? null
-      : patterns.where((p) => p.name == sessions.first.patternId).firstOrNull;
+      : patterns.where((p) => p.id == sessions.first.patternId).firstOrNull;
 
   final mostUsedPattern = () {
-    if (mostUsedName == null) return null;
-    final pattern = patterns.where((p) => p.name == mostUsedName).firstOrNull;
+    if (mostUsedPatternId == null) return null;
+    final pattern = patterns
+        .where((p) => p.id == mostUsedPatternId)
+        .firstOrNull;
     return pattern != lastPattern ? pattern : null;
   }();
 

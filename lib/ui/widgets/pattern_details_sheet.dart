@@ -1,32 +1,28 @@
 import 'package:coairence/data/models/breathing_pattern.dart';
 import 'package:coairence/data/models/source.dart';
 import 'package:coairence/ui/theme/pattern_tag_style.dart';
-import 'package:coairence/ui/viewmodels/breath_page_provider.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Bottom-sheet content showing full details for a [BreathingPattern],
-/// with a call to action to select it.
-class PatternDetailsSheet extends ConsumerWidget {
+/// with a call to action to start it.
+class PatternDetailsSheet extends StatelessWidget {
   const PatternDetailsSheet({
     required this.pattern,
-    required this.onUsePattern,
+    required this.onStart,
     this.scrollController,
     this.contraindicationsKey,
     super.key,
   });
 
   final BreathingPattern pattern;
-  final VoidCallback onUsePattern;
+  final VoidCallback onStart;
   final ScrollController? scrollController;
   final GlobalKey? contraindicationsKey;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final state = ref.watch(breathPageProvider);
-    final selectedPattern = state.selectedPattern;
 
     return SingleChildScrollView(
       controller: scrollController,
@@ -170,9 +166,9 @@ class PatternDetailsSheet extends ConsumerWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Use this pattern'),
-                onPressed: pattern != selectedPattern ? onUsePattern : null,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Start with this pattern'),
+                onPressed: onStart,
               ),
             ),
           ],

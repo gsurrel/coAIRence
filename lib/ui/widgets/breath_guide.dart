@@ -12,6 +12,7 @@ class BreathGuide extends StatelessWidget {
     required this.onExerciseCompleted,
     this.speedMultiplier = 1.0,
     this.isPreview = false,
+    this.showBackdrop = true,
     super.key,
   });
 
@@ -24,11 +25,17 @@ class BreathGuide extends StatelessWidget {
   /// initializing audio synthesis or haptics. Used for library card previews.
   final bool isPreview;
 
+  // TODO(gsurrel): Architecture smell.
+  /// When false, the caller supplies the full-screen backdrop. Used by the
+  /// exercise route so the background is not painted twice.
+  final bool showBackdrop;
+
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        RepaintBoundary(child: BreathPatternBackdrop(pattern: pattern)),
+        if (showBackdrop)
+          RepaintBoundary(child: BreathPatternBackdrop(pattern: pattern)),
         BreathAnimationController(
           pattern: pattern,
           totalRepetitions: totalRepetitions,

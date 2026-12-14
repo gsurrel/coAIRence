@@ -226,7 +226,7 @@ class _NotchedNavBarState extends State<NotchedNavBar>
                                           color: barColor,
                                           size: iconSize,
                                         ),
-                                        child: widget.items[i].icon,
+                                        child: widget.items[i].activeIcon,
                                       ),
                                     ),
                                   ),

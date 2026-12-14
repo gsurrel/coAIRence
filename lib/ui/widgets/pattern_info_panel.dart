@@ -29,7 +29,7 @@ class PatternInfoPanel extends StatelessWidget {
           pattern: pattern,
           scrollController: scrollController,
           contraindicationsKey: contraindicationsKey,
-          onUsePattern: () => Navigator.of(context).pop(),
+          onStart: () => Navigator.of(context).pop(),
         ),
       ).then((_) => scrollController.dispose()),
     );
